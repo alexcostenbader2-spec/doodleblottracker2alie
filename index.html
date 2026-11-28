@@ -1,0 +1,995 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f2ec">
+  <meta name="description" content="Track card-game rounds, teams, HP, and status effects.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect x='4' y='4' width='32' height='32' rx='9' fill='%232a716b'/%3E%3Cpath d='M14 12h12v17H14zM17 17h6M17 21h6' fill='none' stroke='%23fff' stroke-width='2'/%3E%3C/svg%3E">
+  <title>Doodle Blots Tracker 2.0</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: #24312f;
+      background: #f4f2ec;
+      --paper: #f4f2ec;
+      --surface: #fffefa;
+      --surface-2: #ebe9e1;
+      --ink: #24312f;
+      --muted: #68736f;
+      --line: #d9d9cf;
+      --teal: #286f69;
+      --teal-dark: #1b514d;
+      --teal-soft: #e2efeb;
+      --coral: #a84d3f;
+      --coral-soft: #f8e9e4;
+      --gold: #8a6827;
+      --gold-soft: #f4eddc;
+      --green: #438260;
+      --shadow: 0 12px 34px #2e39301a;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-width: 320px; min-height: 100vh; background: var(--paper); }
+    button, input { font: inherit; }
+    button { cursor: pointer; }
+    button:disabled { cursor: not-allowed; opacity: .55; }
+    button:focus-visible, input:focus-visible { outline: 3px solid #286f6960; outline-offset: 2px; }
+    [hidden] { display: none !important; }
+    .topbar { min-height: 68px; display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 12px clamp(16px, 4vw, 48px); border-bottom: 1px solid var(--line); background: #f8f7f2; }
+    .brand { display: flex; align-items: center; gap: 11px; font-weight: 800; font-size: 18px; letter-spacing: -.04em; }
+    .brand-mark { display: grid; place-items: center; width: 33px; height: 33px; color: white; background: var(--teal); border-radius: 9px; }
+    .connection { color: var(--muted); font-size: 12px; display: flex; align-items: center; gap: 8px; }
+    .connection-dot { width: 8px; height: 8px; border-radius: 50%; background: #8b9691; }
+    .connection-dot.live { background: #4a9b70; box-shadow: 0 0 0 4px #4a9b7020; }
+    main { width: min(1280px, 100%); margin: 0 auto; padding: 28px clamp(16px, 3vw, 32px) 52px; }
+    h1, h2, h3, p { margin-top: 0; }
+    h1 { margin-bottom: 8px; font-size: clamp(25px, 4vw, 34px); letter-spacing: -.04em; line-height: 1.1; }
+    h2 { font-size: 19px; margin-bottom: 0; letter-spacing: -.02em; }
+    h3 { font-size: 15px; margin-bottom: 6px; }
+    .page-heading { margin: 2px 0 20px; }
+    .page-heading p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.5; }
+    .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); }
+    .lobby-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 440px); gap: 24px; align-items: start; }
+    .lobby-info { padding: 22px; }
+    .lobby-info h2 { margin-bottom: 12px; }
+    .instruction-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+    .instruction-list li { display: grid; grid-template-columns: 25px 1fr; gap: 10px; align-items: start; color: #4f5d58; font-size: 13px; line-height: 1.5; }
+    .instruction-number { display: grid; place-items: center; width: 23px; height: 23px; color: var(--teal-dark); background: var(--teal-soft); border-radius: 7px; font-size: 11px; font-weight: 800; }
+    .entry-panel { padding: 22px; }
+    .entry-panel h2 { margin-bottom: 5px; }
+    .entry-panel > p { margin-bottom: 18px; color: var(--muted); font-size: 13px; line-height: 1.5; }
+    .field { display: grid; gap: 7px; margin: 14px 0; }
+    .field label { color: #4d5a55; font-size: 11px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; }
+    .field input { width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); background: #faf9f4; }
+    .field input::placeholder { color: #929993; }
+    .code-input { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .12em; text-transform: uppercase; }
+    .primary-btn, .secondary-btn, .quiet-btn, .danger-btn { min-height: 40px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 9px 13px; border: 1px solid transparent; border-radius: 8px; font-size: 13px; font-weight: 750; transition: background .16s, transform .16s, border-color .16s; }
+    .primary-btn { width: 100%; color: #fff; background: var(--teal); }
+    .primary-btn:hover:not(:disabled) { background: var(--teal-dark); transform: translateY(-1px); }
+    .secondary-btn { color: var(--teal-dark); background: var(--teal-soft); border-color: #c9dfd8; }
+    .secondary-btn:hover:not(:disabled) { background: #d5e8e2; }
+    .quiet-btn { color: #53625c; background: #f5f4ee; border-color: var(--line); }
+    .quiet-btn:hover:not(:disabled) { background: var(--surface-2); }
+    .danger-btn { color: #8d4034; background: var(--coral-soft); border-color: #e9c8be; }
+    .divider { display: flex; align-items: center; gap: 10px; margin: 17px 0; color: #7b8580; font-size: 11px; }
+    .divider::before, .divider::after { content: ""; height: 1px; flex: 1; background: var(--line); }
+    .error-box, .info-box { margin: 12px 0; padding: 11px 13px; border-radius: 8px; font-size: 12px; line-height: 1.55; }
+    .error-box { color: #823d32; border: 1px solid #e7b9ae; background: var(--coral-soft); }
+    .info-box { color: #61512e; border: 1px solid #e4d8b9; background: var(--gold-soft); }
+    .connection-help { margin: 12px 0 0; color: var(--muted); font-size: 12px; line-height: 1.55; }
+    .game-heading { display: flex; justify-content: space-between; align-items: end; gap: 16px; margin-bottom: 17px; }
+    .game-heading h1 { margin-bottom: 0; }
+    .room-tools { display: flex; align-items: center; gap: 7px; }
+    .room-code { display: grid; gap: 2px; padding: 8px 11px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+    .room-code span { color: var(--muted); font-size: 9px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+    .room-code strong { font: 700 13px ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .1em; }
+    .icon-btn { display: grid; place-items: center; width: 38px; min-width: 38px; height: 38px; color: #51605a; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+    .icon-btn:hover:not(:disabled) { background: var(--surface-2); }
+    .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; margin-bottom: 15px; }
+    .stat { min-height: 80px; display: flex; flex-direction: column; justify-content: center; gap: 6px; padding: 13px 15px; color: #fff; background: var(--teal-dark); border-radius: 10px; }
+    .stat-label { color: #c6dbd3; font-size: 10px; font-weight: 750; letter-spacing: .07em; text-transform: uppercase; }
+    .stat-value { font-size: 22px; font-weight: 800; line-height: 1.1; }
+    .stat-value small { color: #d6e4de; font-size: 11px; font-weight: 550; }
+    .stat-action { display: flex; align-items: center; justify-content: space-between; gap: 9px; }
+    .stat-action .secondary-btn { min-height: 34px; padding: 7px 10px; font-size: 11px; white-space: nowrap; }
+    .turn-strip { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 19px; padding: 13px 15px; border: 1px solid #c8ddd3; border-radius: 10px; background: #e8f1eb; }
+    .turn-copy strong { display: block; margin-bottom: 3px; color: #285a42; font-size: 13px; }
+    .turn-copy span { color: #5e7466; font-size: 12px; line-height: 1.4; }
+    .turn-progress { color: #486251; font: 650 12px ui-monospace, SFMono-Regular, Menlo, monospace; white-space: nowrap; }
+    .section-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin: 0 0 11px; }
+    .section-heading span { color: var(--muted); font-size: 11px; }
+    .content-grid { display: grid; grid-template-columns: minmax(0, 1fr) 280px; align-items: start; gap: 16px; }
+    .teams-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); align-items: start; gap: 12px; }
+    .team-panel { overflow: hidden; border: 1px solid var(--line); border-radius: 11px; background: var(--surface); }
+    .team-panel.own { border-color: #7eafa0; box-shadow: 0 0 0 2px #cfe5dc; }
+    .team-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 13px; border-bottom: 1px solid #e8e7de; }
+    .team-name { display: flex; align-items: center; gap: 9px; min-width: 0; }
+    .avatar { display: grid; place-items: center; flex: none; width: 31px; height: 31px; border-radius: 8px; color: #fff; background: var(--teal); font-weight: 800; }
+    .team-name strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+    .you-tag { color: var(--teal); font-size: 10px; font-weight: 700; }
+    .turn-badge { padding: 5px 8px; color: #59665f; background: #eeeee8; border-radius: 20px; font-size: 9px; font-weight: 750; white-space: nowrap; }
+    .turn-badge.done { color: #2e6747; background: #e1eee4; }
+    .team-body { padding: 12px; }
+    .zone-label { margin: 2px 0 8px; color: #717b75; font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+    .card-stack { display: grid; gap: 7px; }
+    .card-tile { padding: 10px; border: 1px solid #e1e0d6; border-radius: 8px; background: #f9f8f2; }
+    .card-tile.empty { border-style: dashed; color: #7f8983; background: #fcfbf7; }
+    .card-tile.down { opacity: .62; }
+    .card-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .card-heading strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+    .card-edit { display: inline-flex; align-items: center; gap: 4px; padding: 4px 6px; color: var(--teal-dark); border: 0; border-radius: 5px; background: var(--teal-soft); font-size: 10px; font-weight: 750; }
+    .hp-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-top: 7px; }
+    .hp-value { font: 700 13px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--teal-dark); }
+    .hp-value.low { color: var(--coral); }
+    .hp-value small { color: #78827c; font-size: 10px; font-weight: 550; }
+    .hp-track { height: 5px; margin-top: 5px; overflow: hidden; border-radius: 5px; background: #e2e1d8; }
+    .hp-fill { height: 100%; border-radius: inherit; background: var(--green); transition: width .2s ease; }
+    .hp-fill.low { background: #c9634f; }
+    .effects { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+    .effect-pill { padding: 4px 7px; border-radius: 20px; font-size: 10px; font-weight: 700; }
+    .effect-pill.poison { color: #546b36; background: #ebefdF; }
+    .effect-pill.burn { color: #963e31; background: #f7e6df; }
+    .card-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 9px; padding-top: 8px; border-top: 1px solid #e6e5dc; }
+    .amount-input { width: 62px; min-height: 34px; padding: 6px; text-align: center; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); font-size: 12px; }
+    .small-action { min-height: 34px; padding: 6px 9px; font-size: 11px; }
+    .effect-toggle { min-height: 32px; padding: 6px 9px; color: #52605a; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); font-size: 10px; font-weight: 750; }
+    .effect-toggle.poison.active { color: #526a35; border-color: #c9d5b2; background: #eef1e5; }
+    .effect-toggle.burn.active { color: #963e31; border-color: #e9c5b7; background: #f9eae4; }
+    .defeated { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 10px; }
+    .defeated span { padding: 4px 7px; color: #737a74; background: #eeede6; border-radius: 5px; font-size: 10px; text-decoration: line-through; }
+    .side-panel { position: sticky; top: 16px; display: grid; gap: 11px; }
+    .side-box { padding: 15px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+    .side-box p { margin: 0; color: #5d6862; font-size: 12px; line-height: 1.55; }
+    .rule-list { margin: 8px 0 0; padding-left: 17px; color: #5d6862; font-size: 12px; line-height: 1.6; }
+    .rule-list li + li { margin-top: 7px; }
+    dialog { width: min(420px, calc(100vw - 28px)); padding: 0; border: 1px solid var(--line); border-radius: 12px; color: var(--ink); background: var(--surface); box-shadow: 0 22px 70px #14262255; }
+    dialog::backdrop { background: #15242188; }
+    .dialog-inner { padding: 20px; }
+    .dialog-head { display: flex; justify-content: space-between; align-items: start; gap: 12px; margin-bottom: 15px; }
+    .dialog-head h2 { margin: 0; }
+    .dialog-head p { margin: 5px 0 0; color: var(--muted); font-size: 12px; }
+    .dialog-actions { display: flex; justify-content: end; gap: 8px; margin-top: 17px; }
+    .toast { position: fixed; z-index: 5; bottom: 18px; left: 50%; max-width: calc(100vw - 28px); padding: 10px 14px; transform: translateX(-50%); color: white; background: #263e38; border-radius: 8px; box-shadow: var(--shadow); font-size: 12px; }
+    @media (max-width: 850px) {
+      .lobby-layout { grid-template-columns: 1fr; }
+      .lobby-info { order: 2; }
+      .content-grid { grid-template-columns: 1fr; }
+      .side-panel { position: static; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .side-panel .side-box:first-child { grid-column: 1 / -1; }
+    }
+    @media (max-width: 580px) {
+      .topbar { min-height: 58px; padding: 10px 15px; }
+      .brand { font-size: 16px; }
+      .connection { font-size: 10px; }
+      main { padding: 20px 13px 35px; }
+      .lobby-info, .entry-panel { padding: 17px; }
+      .game-heading { align-items: start; flex-direction: column; }
+      .room-tools { width: 100%; }
+      .room-code { flex: 1; }
+      .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .stat { min-height: 72px; padding: 11px; }
+      .stat-value { font-size: 19px; }
+      .stat-action { align-items: start; flex-direction: column; }
+      .turn-strip { align-items: start; flex-direction: column; }
+      .teams-grid { grid-template-columns: 1fr; }
+      .side-panel { grid-template-columns: 1fr; }
+      .side-panel .side-box:first-child { grid-column: auto; }
+      .turn-strip .primary-btn { width: 100%; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark" aria-hidden="true">DB</span><span>Doodle Blots Tracker 2.0</span></div>
+    <div class="connection" id="connection-status"><span class="connection-dot" id="connection-dot"></span><span id="connection-label">Connecting</span></div>
+  </header>
+
+  <main>
+    <section id="lobby-view">
+      <div class="page-heading">
+        <h1>Doodle Blots Tracker 2.0</h1>
+        <p>Create a room or enter a room code to join.</p>
+      </div>
+      <div class="lobby-layout">
+        <section class="panel entry-panel">
+          <h2>Create or join a game</h2>
+          <p>Enter the name other players will see.</p>
+          <div class="field">
+            <label for="player-name">Player name</label>
+            <input id="player-name" maxlength="28" autocomplete="nickname" placeholder="Name">
+          </div>
+          <form id="create-form">
+            <button class="primary-btn" type="submit" id="create-button">Create room</button>
+          </form>
+          <div class="divider">or</div>
+          <form id="join-form">
+            <div class="field">
+              <label for="room-code-input">Room code</label>
+              <input id="room-code-input" class="code-input" maxlength="10" autocomplete="off" placeholder="10 characters">
+            </div>
+            <button class="secondary-btn" type="submit" id="join-button">Join room</button>
+          </form>
+          <div id="lobby-message" class="error-box" role="alert" hidden></div>
+          <p class="connection-help" id="firebase-help" hidden>Enable Anonymous sign-in in Firebase Authentication and publish the rules in <strong>database.rules.json</strong>, then reload.</p>
+        </section>
+        <section class="panel lobby-info">
+          <h2>Game instructions</h2>
+          <ul class="instruction-list">
+            <li><span class="instruction-number">1</span><span>Each player adds up to three active cards and three bench cards.</span></li>
+            <li><span class="instruction-number">2</span><span>Each player ends their turn once. The round advances after everyone is done.</span></li>
+            <li><span class="instruction-number">3</span><span>Poison and burn each deal 1 HP at the start of a round, for five rounds. If both are active, they deal 2 HP total.</span></li>
+            <li><span class="instruction-number">4</span><span>An item card becomes available every six completed rounds.</span></li>
+          </ul>
+        </section>
+      </div>
+    </section>
+
+    <section id="game-view" hidden>
+      <div class="game-heading">
+        <h1>Game room</h1>
+        <div class="room-tools">
+          <div class="room-code"><span>Room code</span><strong id="room-code-display"></strong></div>
+          <button type="button" class="icon-btn" data-action="copy-code" aria-label="Copy room code" title="Copy room code">Copy</button>
+          <button type="button" class="icon-btn" data-action="leave-room" aria-label="Leave room" title="Leave room">Leave</button>
+        </div>
+      </div>
+      <div id="game-message" class="error-box" role="alert" hidden></div>
+      <div class="stats" aria-label="Round and item-card progress">
+        <div class="stat"><span class="stat-label">Current round</span><span class="stat-value" id="current-round">1</span></div>
+        <div class="stat"><span class="stat-label">Completed rounds</span><span class="stat-value" id="completed-rounds">0</span></div>
+        <div class="stat"><span class="stat-label">Item cards given</span><span class="stat-value" id="items-given">0</span></div>
+        <div class="stat">
+          <span class="stat-label">Next item card</span>
+          <div class="stat-action"><span class="stat-value" id="items-ready">6 <small>rounds to go</small></span><button type="button" class="secondary-btn" data-action="mark-item" id="mark-item-button" disabled>Mark given</button></div>
+        </div>
+      </div>
+      <div class="turn-strip">
+        <div class="turn-copy"><strong id="turn-title">Your turn</strong><span id="turn-instructions">End your turn after you finish playing. Effects tick at the start of the next round.</span></div>
+        <span class="turn-progress" id="turn-progress">0 / 0 done</span>
+        <button type="button" class="primary-btn" data-action="end-turn" id="end-turn-button">End my turn</button>
+      </div>
+      <div class="content-grid">
+        <section>
+          <div class="section-heading"><h2>Players and teams</h2><span id="player-count"></span></div>
+          <div class="teams-grid" id="teams-grid"></div>
+        </section>
+        <aside class="side-panel">
+          <section class="side-box">
+            <h3>Round instructions</h3>
+            <ul class="rule-list">
+              <li>Each player can end their turn once per round.</li>
+              <li>After everyone ends their turn, a new round starts and active-card poison and burn tick.</li>
+              <li>When an active card reaches 0 HP, the first living bench card replaces it.</li>
+            </ul>
+          </section>
+          <section class="side-box">
+            <h3>HP and status</h3>
+            <p>Enter an amount, then choose Damage or Heal. Poison and burn each last five round starts. Bench effects tick after that card becomes active.</p>
+          </section>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="card-dialog">
+    <form id="card-form" class="dialog-inner">
+      <div class="dialog-head">
+        <div><h2 id="dialog-title">Add card</h2><p id="dialog-zone">Active slot</p></div>
+        <button type="button" class="icon-btn" data-action="close-dialog" aria-label="Close">Close</button>
+      </div>
+      <div class="field"><label for="card-name-input">Card name</label><input id="card-name-input" maxlength="32" required></div>
+      <div class="field"><label for="card-max-hp-input">Maximum HP</label><input id="card-max-hp-input" type="number" min="1" max="999" step="1" value="60" required></div>
+      <div id="dialog-error" class="error-box" role="alert" hidden></div>
+      <div class="dialog-actions"><button type="button" class="quiet-btn" data-action="close-dialog">Cancel</button><button type="submit" class="primary-btn" id="save-card-button">Save card</button></div>
+    </form>
+  </dialog>
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js";
+    import { getAuth, onAuthStateChanged, signInAnonymously } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js";
+    import { getDatabase, ref, child, get, onValue, remove, runTransaction, set } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-database.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDtEl046HxySRHfczOpvca0ybifAWN4FSw",
+      authDomain: "song-quix.firebaseapp.com",
+      databaseURL: "https://song-quix-default-rtdb.firebaseio.com",
+      projectId: "song-quix",
+      storageBucket: "song-quix.firebasestorage.app",
+      messagingSenderId: "755583525637",
+      appId: "1:755583525637:web:7d74733b1f7bcdf38bcd6c",
+      measurementId: "G-TTY4FV4R2B"
+    };
+
+    const firebaseApp = initializeApp(firebaseConfig);
+    const auth = getAuth(firebaseApp);
+    const database = getDatabase(firebaseApp);
+    const roomAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    const roomStorageKey = "doodle-blots-room";
+    const byId = (id) => document.getElementById(id);
+    const lobbyView = byId("lobby-view");
+    const gameView = byId("game-view");
+    const cardDialog = byId("card-dialog");
+
+    let currentUser = null;
+    let currentCode = "";
+    let currentRoom = null;
+    let unsubscribeRoom = null;
+    let connectionError = "";
+    let roomError = "";
+    let actionError = "";
+    let appStatus = "connecting";
+    let pending = false;
+    let catchupRunning = false;
+    let editingCard = null;
+    let toastTimeout = 0;
+
+    function roomRef(code = currentCode, path = "") {
+      return ref(database, `rooms/${code}${path ? `/${path}` : ""}`);
+    }
+
+    function playerRef(code = currentCode, uid = currentUser?.uid) {
+      return roomRef(code, `members/${uid}`);
+    }
+
+    function gameRef(code = currentCode) {
+      return roomRef(code, "game");
+    }
+
+    function explainFirebaseError(error) {
+      const code = String(error?.code || "");
+      if (code === "auth/operation-not-allowed" || code === "auth/admin-restricted-operation") {
+        return "Anonymous sign-in is turned off. Enable it in Firebase Console under Authentication → Sign-in method.";
+      }
+      if (code === "PERMISSION_DENIED" || code === "permission-denied") {
+        return "Firebase rejected the request. Enable Anonymous sign-in and publish database.rules.json under Realtime Database → Rules.";
+      }
+      if (code === "auth/invalid-api-key" || code.includes("api-key-not-valid")) {
+        return "Firebase rejected the web API key. Check the Firebase web app config in this HTML file.";
+      }
+      if (code.startsWith("auth/")) {
+        return "Firebase sign-in failed. Check the web app config and enable Anonymous sign-in in Firebase Authentication.";
+      }
+      return error instanceof Error ? error.message : "Could not connect to Firebase.";
+    }
+
+    function escapeHtml(value) {
+      return String(value ?? "").replace(/[&<>"']/g, (character) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      })[character]);
+    }
+
+    function newEmptyCard(id = crypto.randomUUID()) {
+      return { id, name: "", hp: 0, maxHp: 0, poisonTurns: 0, burnTurns: 0 };
+    }
+
+    function newPlayer(name, appliedRound = 0) {
+      return {
+        name: name.trim().replace(/\s+/g, " ").slice(0, 28),
+        active: Array.from({ length: 3 }, () => newEmptyCard()),
+        bench: Array.from({ length: 3 }, () => newEmptyCard()),
+        defeated: [],
+        lastAppliedRound: appliedRound,
+        joinedAt: Date.now()
+      };
+    }
+
+    function safeNumber(value, maximum = 999) {
+      const number = Number(value);
+      return Number.isFinite(number) ? Math.max(0, Math.min(maximum, Math.floor(number))) : 0;
+    }
+
+    function replaceKnockedOut(team) {
+      const active = [...(team.active || [])];
+      const bench = [...(team.bench || [])];
+      const defeated = [...(team.defeated || [])];
+
+      for (let index = 0; index < active.length; index += 1) {
+        const card = active[index];
+        if (!card?.name?.trim() || safeNumber(card.hp) > 0) continue;
+        defeated.push({ ...card, hp: 0, poisonTurns: 0, burnTurns: 0 });
+        const nextIndex = bench.findIndex((candidate) => candidate?.name?.trim() && safeNumber(candidate.hp) > 0);
+        if (nextIndex >= 0) {
+          const promoted = bench[nextIndex];
+          active[index] = promoted;
+          bench[nextIndex] = newEmptyCard(`empty-${promoted.id}`);
+        } else {
+          active[index] = newEmptyCard(`empty-${card.id}`);
+        }
+      }
+
+      return { ...team, active, bench, defeated };
+    }
+
+    function tickActiveEffects(team) {
+      const ticked = {
+        ...team,
+        active: (team.active || []).map((card) => {
+          if (!card?.name?.trim() || safeNumber(card.hp) <= 0) return card;
+          const poisonTurns = safeNumber(card.poisonTurns, 5);
+          const burnTurns = safeNumber(card.burnTurns, 5);
+          const poisonDamage = poisonTurns > 0 ? 1 : 0;
+          const burnDamage = burnTurns > 0 ? 1 : 0;
+          return {
+            ...card,
+            hp: Math.max(0, safeNumber(card.hp) - poisonDamage - burnDamage),
+            poisonTurns: Math.max(0, poisonTurns - 1),
+            burnTurns: Math.max(0, burnTurns - 1)
+          };
+        })
+      };
+      return replaceKnockedOut(ticked);
+    }
+
+    function applyMissedRoundEffects(team, completedRounds) {
+      const sourceRound = Number.isFinite(team.lastAppliedRound) ? team.lastAppliedRound : completedRounds;
+      const lastApplied = sourceRound < 0 ? completedRounds : sourceRound;
+      let result = {
+        ...team,
+        active: [...(team.active || [])],
+        bench: [...(team.bench || [])],
+        defeated: [...(team.defeated || [])]
+      };
+
+      for (let round = lastApplied + 1; round <= completedRounds; round += 1) {
+        result = tickActiveEffects(result);
+      }
+
+      return { ...result, lastAppliedRound: Math.max(lastApplied, completedRounds) };
+    }
+
+    function availableItems(game) {
+      return Math.max(0, Math.floor(game.completedRounds / 6) - (game.itemCardsGiven || 0));
+    }
+
+    function roundsUntilItem(game) {
+      return 6 - (game.completedRounds % 6);
+    }
+
+    function doneThisRound(game, uid) {
+      return game.turnsDone?.[uid] === true;
+    }
+
+    function setCurrentCode(code, persist = true) {
+      currentCode = code;
+      if (persist) {
+        try {
+          if (code) localStorage.setItem(roomStorageKey, code);
+          else localStorage.removeItem(roomStorageKey);
+        } catch {}
+      }
+      unsubscribeRoom?.();
+      unsubscribeRoom = null;
+      currentRoom = null;
+      roomError = "";
+      if (code && currentUser) watchRoom(code);
+      render();
+    }
+
+    function watchRoom(code) {
+      unsubscribeRoom?.();
+      unsubscribeRoom = onValue(roomRef(code), (snapshot) => {
+        const value = snapshot.val();
+        if (!value?.members || !value?.game) {
+          currentRoom = null;
+          roomError = "That room was not found. Check the code and try again.";
+          render();
+          return;
+        }
+        currentRoom = value;
+        roomError = currentUser && !value.members[currentUser.uid]
+          ? "Join this room with your player name and room code."
+          : "";
+        render();
+        materializeOwnTeam(value, code);
+      }, (error) => {
+        currentRoom = null;
+        roomError = explainFirebaseError(error);
+        render();
+      });
+    }
+
+    async function materializeOwnTeam(room, code) {
+      const uid = currentUser?.uid;
+      const team = uid && room.members?.[uid];
+      if (!team || team.lastAppliedRound >= room.game.completedRounds || catchupRunning) return;
+      catchupRunning = true;
+      let committed = false;
+      try {
+        const transaction = await runTransaction(playerRef(code, uid), (current) => {
+          if (!current) return;
+          return applyMissedRoundEffects(current, room.game.completedRounds);
+        }, { applyLocally: false });
+        committed = transaction.committed;
+      } catch (error) {
+        actionError = explainFirebaseError(error);
+        render();
+      } finally {
+        catchupRunning = false;
+        const latest = currentRoom;
+        const latestAppliedRound = currentUser ? (latest?.members?.[currentUser.uid]?.lastAppliedRound ?? -1) : -1;
+        if (committed && latest && latest.game.completedRounds > latestAppliedRound) {
+          materializeOwnTeam(latest, code);
+        }
+      }
+    }
+
+    function setBanner(element, message) {
+      element.hidden = !message;
+      element.textContent = message;
+    }
+
+    function render() {
+      const ownTeam = currentUser && currentRoom?.members?.[currentUser.uid];
+      const hasRoom = Boolean(ownTeam && currentRoom?.game);
+      lobbyView.hidden = hasRoom;
+      gameView.hidden = !hasRoom;
+
+      byId("connection-label").textContent = appStatus === "ready" ? (hasRoom ? "Live room" : "Connected") : appStatus === "error" ? "Connection issue" : "Connecting";
+      byId("connection-dot").classList.toggle("live", appStatus === "ready");
+      const message = connectionError || roomError || actionError;
+      if (hasRoom) {
+        setBanner(byId("game-message"), message);
+      } else {
+        setBanner(byId("lobby-message"), message);
+      }
+      byId("firebase-help").hidden = !connectionError;
+      byId("create-button").disabled = pending || appStatus !== "ready";
+      byId("join-button").disabled = pending || appStatus !== "ready";
+      if (hasRoom) renderGame();
+    }
+
+    function renderGame() {
+      const game = currentRoom.game;
+      const players = Object.entries(currentRoom.members)
+        .sort((a, b) => (a[1].joinedAt || 0) - (b[1].joinedAt || 0));
+      const uid = currentUser.uid;
+      const ownTeam = currentRoom.members[uid];
+      const completedRounds = Number(game.completedRounds || 0);
+      const readyItems = availableItems(game);
+      const doneCount = players.filter(([playerId]) => doneThisRound(game, playerId)).length;
+      const myTurnDone = doneThisRound(game, uid);
+
+      byId("room-code-display").textContent = currentCode;
+      byId("current-round").textContent = String(completedRounds + 1);
+      byId("completed-rounds").textContent = String(completedRounds);
+      byId("items-given").textContent = String(game.itemCardsGiven || 0);
+      byId("items-ready").innerHTML = readyItems > 0
+        ? `${readyItems} ready`
+        : `${roundsUntilItem(game)} <small>rounds to go</small>`;
+      byId("mark-item-button").disabled = pending || readyItems < 1;
+      byId("turn-title").textContent = myTurnDone ? "Turn recorded" : `Your turn, ${ownTeam.name}`;
+      byId("turn-instructions").textContent = myTurnDone
+        ? "Your team is recorded. A new round starts after everyone ends their turn."
+        : "End your turn when you finish playing. Effects tick at the start of the next round.";
+      byId("turn-progress").textContent = `${doneCount} / ${players.length} done`;
+      byId("end-turn-button").disabled = pending || myTurnDone;
+      byId("end-turn-button").textContent = myTurnDone ? "Turn ended" : "End my turn";
+      byId("player-count").textContent = `${players.length} ${players.length === 1 ? "player" : "players"}`;
+      byId("teams-grid").innerHTML = players.map(([playerId, team], index) =>
+        renderTeam(playerId, team, index, game)
+      ).join("");
+    }
+
+    function renderTeam(uid, storedTeam, index, game) {
+      const isOwn = uid === currentUser.uid;
+      const team = applyMissedRoundEffects(storedTeam, Number(game.completedRounds || 0));
+      const done = doneThisRound(game, uid);
+      const activeCards = (team.active || []).map((card, cardIndex) =>
+        renderCard(card, "active", cardIndex, isOwn)
+      ).join("");
+      const benchCards = (team.bench || []).map((card, cardIndex) =>
+        renderCard(card, "bench", cardIndex, isOwn)
+      ).join("");
+      const defeated = (team.defeated || []).length
+        ? `<div class="zone-label">Defeated</div><div class="defeated">${team.defeated.map((card) => `<span>${escapeHtml(card.name)}</span>`).join("")}</div>`
+        : "";
+
+      return `<article class="team-panel${isOwn ? " own" : ""}">
+        <div class="team-top">
+          <div class="team-name"><span class="avatar">${escapeHtml(team.name.trim().charAt(0).toUpperCase() || String(index + 1))}</span><strong>${escapeHtml(team.name)}</strong>${isOwn ? '<span class="you-tag">You</span>' : ""}</div>
+          <span class="turn-badge${done ? " done" : ""}">${done ? "Turn done" : "In play"}</span>
+        </div>
+        <div class="team-body">
+          <div class="zone-label">Active cards</div>
+          <div class="card-stack">${activeCards}</div>
+          <div class="zone-label" style="margin-top:13px">Bench cards</div>
+          <div class="card-stack">${benchCards}</div>
+          ${defeated}
+        </div>
+      </article>`;
+    }
+
+    function renderCard(card, zone, index, editable) {
+      const hp = safeNumber(card?.hp);
+      const maxHp = safeNumber(card?.maxHp);
+      const poisonTurns = safeNumber(card?.poisonTurns, 5);
+      const burnTurns = safeNumber(card?.burnTurns, 5);
+      const configured = Boolean(card?.name?.trim() && maxHp > 0);
+      const down = configured && hp <= 0;
+      const percent = maxHp > 0 ? Math.max(0, Math.min(100, hp / maxHp * 100)) : 0;
+      const name = configured ? escapeHtml(card.name) : zone === "active" ? "Empty active slot" : "Empty bench slot";
+      const editButton = editable
+        ? `<button type="button" class="card-edit" data-action="edit-card" data-zone="${zone}" data-index="${index}">${configured ? "Edit" : "Add card"}</button>`
+        : "";
+      if (!configured) {
+        return `<div class="card-tile empty"><div class="card-heading"><strong>${name}</strong>${editButton}</div></div>`;
+      }
+      const effects = [
+        poisonTurns > 0 ? `<span class="effect-pill poison">Poison · ${poisonTurns} rounds</span>` : "",
+        burnTurns > 0 ? `<span class="effect-pill burn">Burn · ${burnTurns} rounds</span>` : ""
+      ].filter(Boolean).join("");
+      const controls = editable
+        ? `<div class="card-actions">
+            <input class="amount-input" type="number" min="1" max="999" step="1" value="10" aria-label="Damage or healing amount for ${escapeHtml(card.name)}">
+            <button type="button" class="danger-btn small-action" data-action="damage" data-card-id="${escapeHtml(card.id)}">Damage</button>
+            <button type="button" class="secondary-btn small-action" data-action="heal" data-card-id="${escapeHtml(card.id)}">Heal</button>
+            <button type="button" class="effect-toggle poison${card.poisonTurns > 0 ? " active" : ""}" data-action="toggle-effect" data-effect="poison" data-card-id="${escapeHtml(card.id)}" aria-label="${card.poisonTurns > 0 ? "Clear poison" : "Apply poison for five rounds"}">Poison</button>
+            <button type="button" class="effect-toggle burn${card.burnTurns > 0 ? " active" : ""}" data-action="toggle-effect" data-effect="burn" data-card-id="${escapeHtml(card.id)}" aria-label="${card.burnTurns > 0 ? "Clear burn" : "Apply burn for five rounds"}">Burn</button>
+          </div>`
+        : "";
+      return `<div class="card-tile${down ? " down" : ""}">
+        <div class="card-heading"><strong>${name}</strong>${editButton}</div>
+        <div class="hp-row"><span class="hp-value${percent <= 30 ? " low" : ""}">${hp}<small> / ${maxHp} HP</small></span>${down ? "<small>Down</small>" : ""}</div>
+        <div class="hp-track"><div class="hp-fill${percent <= 30 ? " low" : ""}" style="width:${percent}%"></div></div>
+        ${effects ? `<div class="effects">${effects}</div>` : ""}
+        ${controls}
+      </div>`;
+    }
+
+    async function withAction(action, successMessage = "") {
+      if (pending) return;
+      pending = true;
+      actionError = "";
+      render();
+      try {
+        await action();
+        if (successMessage) showToast(successMessage);
+      } catch (error) {
+        actionError = error instanceof Error ? error.message : "That action could not be completed.";
+      } finally {
+        pending = false;
+        render();
+      }
+    }
+
+    function showToast(message) {
+      const toast = byId("toast");
+      toast.textContent = message;
+      toast.hidden = false;
+      window.clearTimeout(toastTimeout);
+      toastTimeout = window.setTimeout(() => { toast.hidden = true; }, 2200);
+    }
+
+    function validatePlayerName() {
+      const name = byId("player-name").value.trim().replace(/\s+/g, " ").slice(0, 28);
+      if (!name) throw new Error("Enter your player name.");
+      return name;
+    }
+
+    function cleanRoomCode(code) {
+      return code.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 10);
+    }
+
+    function generateRoomCode() {
+      const bytes = new Uint8Array(10);
+      crypto.getRandomValues(bytes);
+      return Array.from(bytes, (byte) => roomAlphabet[byte % roomAlphabet.length]).join("");
+    }
+
+    async function createRoom(name) {
+      if (!currentUser) throw new Error("Connecting to Firebase. Try again in a moment.");
+      for (let attempt = 0; attempt < 5; attempt += 1) {
+        const code = generateRoomCode();
+        const existing = await get(roomRef(code));
+        if (existing.exists()) continue;
+        await set(playerRef(code, currentUser.uid), newPlayer(name));
+        try {
+          await set(gameRef(code), {
+            completedRounds: 0,
+            itemCardsGiven: 0,
+            playerIds: [currentUser.uid],
+            turnsDone: {},
+            createdAt: Date.now()
+          });
+        } catch (error) {
+          await remove(playerRef(code, currentUser.uid));
+          throw error;
+        }
+        setCurrentCode(code);
+        return;
+      }
+      throw new Error("Could not create a room code. Try again.");
+    }
+
+    async function joinRoom(name, rawCode) {
+      if (!currentUser) throw new Error("Connecting to Firebase. Try again in a moment.");
+      const code = cleanRoomCode(rawCode);
+      if (code.length !== 10) throw new Error("Enter the full 10-character room code.");
+      const snapshot = await get(roomRef(code));
+      const room = snapshot.val();
+      if (!room?.game || !room.members) throw new Error("That room was not found. Check the code and try again.");
+
+      const uid = currentUser.uid;
+      const existing = room.members[uid];
+      if (existing) {
+        await set(playerRef(code, uid), { ...existing, name });
+      } else {
+        await set(playerRef(code, uid), newPlayer(name, room.game.completedRounds || 0));
+        const transaction = await runTransaction(gameRef(code), (game) => {
+          if (!game) return;
+          const playerIds = game.playerIds || [];
+          return {
+            ...game,
+            playerIds: playerIds.includes(uid) ? playerIds : [...playerIds, uid],
+            turnsDone: { ...(game.turnsDone || {}), [uid]: false }
+          };
+        }, { applyLocally: false });
+        if (!transaction.committed) {
+          await remove(playerRef(code, uid));
+          throw new Error("Could not join the room. Try again.");
+        }
+      }
+      setCurrentCode(code);
+    }
+
+    async function updateMyTeam(update) {
+      if (!currentUser || !currentCode) throw new Error("Join a room first.");
+      const gameSnapshot = await get(gameRef());
+      const completedRounds = Number(gameSnapshot.val()?.completedRounds || 0);
+      const transaction = await runTransaction(playerRef(), (team) => {
+        if (!team) return;
+        return update(applyMissedRoundEffects(team, completedRounds));
+      }, { applyLocally: false });
+      if (!transaction.committed) throw new Error("Your team could not be updated. Try again.");
+    }
+
+    async function saveCard(zone, index, rawName, rawMaxHp) {
+      const name = rawName.trim().replace(/\s+/g, " ").slice(0, 32);
+      const maxHp = Math.floor(Number(rawMaxHp));
+      if (!name) throw new Error("Enter a card name.");
+      if (!Number.isFinite(maxHp) || maxHp < 1 || maxHp > 999) throw new Error("Maximum HP must be between 1 and 999.");
+      const fallback = newEmptyCard();
+      await updateMyTeam((team) => {
+        const cards = [...team[zone]];
+        const card = cards[index] || fallback;
+        cards[index] = {
+          ...card,
+          name,
+          maxHp,
+          hp: safeNumber(card.maxHp) === 0 ? maxHp : Math.min(safeNumber(card.hp), maxHp)
+        };
+        return { ...team, [zone]: cards };
+      });
+    }
+
+    async function applyDamage(cardId, rawAmount) {
+      const amount = Math.floor(Number(rawAmount));
+      if (!Number.isFinite(amount) || amount < 1 || amount > 999) throw new Error("Damage must be between 1 and 999.");
+      await updateMyTeam((team) => {
+        const apply = (cards) => cards.map((card) => card.id === cardId ? { ...card, hp: Math.max(0, safeNumber(card.hp) - amount) } : card);
+        return replaceKnockedOut({ ...team, active: apply(team.active), bench: apply(team.bench) });
+      });
+    }
+
+    async function applyHealing(cardId, rawAmount) {
+      const amount = Math.floor(Number(rawAmount));
+      if (!Number.isFinite(amount) || amount < 1 || amount > 999) throw new Error("Healing must be between 1 and 999.");
+      await updateMyTeam((team) => {
+        const heal = (cards) => cards.map((card) => card.id === cardId
+          ? { ...card, hp: Math.min(safeNumber(card.maxHp), safeNumber(card.hp) + amount) }
+          : card);
+        return { ...team, active: heal(team.active), bench: heal(team.bench) };
+      });
+    }
+
+    async function toggleEffect(cardId, effect) {
+      await updateMyTeam((team) => {
+        const key = effect === "poison" ? "poisonTurns" : "burnTurns";
+        const toggle = (cards) => cards.map((card) => card.id === cardId
+          ? { ...card, [key]: safeNumber(card[key], 5) > 0 ? 0 : 5 }
+          : card);
+        return { ...team, active: toggle(team.active), bench: toggle(team.bench) };
+      });
+    }
+
+    async function endTurn() {
+      if (!currentUser || !currentCode) throw new Error("Join a room first.");
+      const snapshot = await get(gameRef());
+      const game = snapshot.val();
+      if (!game?.playerIds?.includes(currentUser.uid)) throw new Error("You are not listed in this room.");
+      if (doneThisRound(game, currentUser.uid)) return;
+      const expectedRound = Number(game.completedRounds || 0);
+      const transaction = await runTransaction(gameRef(), (current) => {
+        if (!current
+          || Number(current.completedRounds || 0) !== expectedRound
+          || !current.playerIds?.includes(currentUser.uid)
+          || doneThisRound(current, currentUser.uid)) return;
+        const turnsDone = { ...(current.turnsDone || {}), [currentUser.uid]: true };
+        const allDone = current.playerIds.every((uid) => turnsDone[uid] === true);
+        return {
+          ...current,
+          turnsDone: allDone ? {} : turnsDone,
+          completedRounds: expectedRound + (allDone ? 1 : 0)
+        };
+      }, { applyLocally: false });
+      if (!transaction.committed) throw new Error("The round changed before your turn was recorded. Check the current round and try again.");
+    }
+
+    async function markItemGiven() {
+      if (!currentUser || !currentCode) throw new Error("Join a room first.");
+      const transaction = await runTransaction(gameRef(), (game) => {
+        if (!game?.playerIds?.includes(currentUser.uid) || availableItems(game) < 1) return;
+        return { ...game, itemCardsGiven: (game.itemCardsGiven || 0) + 1 };
+      }, { applyLocally: false });
+      if (!transaction.committed) throw new Error("There are no item cards ready to mark as given.");
+    }
+
+    async function leaveRoom() {
+      if (!currentUser || !currentCode) return;
+      const uid = currentUser.uid;
+      const transaction = await runTransaction(gameRef(), (game) => {
+        if (!game?.playerIds?.includes(uid)) return;
+        const playerIds = game.playerIds.filter((id) => id !== uid);
+        const turnsDone = { ...(game.turnsDone || {}) };
+        delete turnsDone[uid];
+        const allRemainingDone = playerIds.length > 0 && playerIds.every((id) => turnsDone[id] === true);
+        return {
+          ...game,
+          playerIds,
+          turnsDone: allRemainingDone ? {} : turnsDone,
+          completedRounds: Number(game.completedRounds || 0) + (allRemainingDone ? 1 : 0)
+        };
+      }, { applyLocally: false });
+      if (!transaction.committed) throw new Error("Could not leave the room. Try again.");
+      await remove(playerRef());
+      setCurrentCode("");
+    }
+
+    function openCardEditor(zone, index, card) {
+      editingCard = { zone, index };
+      byId("dialog-title").textContent = card.name ? "Edit card" : "Add card";
+      byId("dialog-zone").textContent = zone === "active" ? "Active card slot" : "Bench card slot";
+      byId("card-name-input").value = card.name || "";
+      byId("card-max-hp-input").value = String(card.maxHp || 60);
+      setBanner(byId("dialog-error"), "");
+      cardDialog.showModal();
+      byId("card-name-input").focus();
+    }
+
+    function closeCardEditor() {
+      cardDialog.close();
+      editingCard = null;
+      setBanner(byId("dialog-error"), "");
+    }
+
+    document.addEventListener("click", async (event) => {
+      const button = event.target.closest("[data-action]");
+      if (!button) return;
+      const action = button.dataset.action;
+
+      if (action === "close-dialog") {
+        closeCardEditor();
+        return;
+      }
+      if (action === "edit-card") {
+        const zone = button.dataset.zone;
+        const index = Number(button.dataset.index);
+        const team = currentRoom?.members?.[currentUser?.uid];
+        if (!team || !["active", "bench"].includes(zone)) return;
+        const card = applyMissedRoundEffects(team, currentRoom.game.completedRounds)[zone][index];
+        if (card) openCardEditor(zone, index, card);
+        return;
+      }
+      if (action === "copy-code") {
+        try {
+          await navigator.clipboard.writeText(currentCode);
+          showToast("Room code copied.");
+        } catch {
+          showToast(`Room code: ${currentCode}`);
+        }
+        return;
+      }
+      if (action === "leave-room") {
+        if (!window.confirm("Leave this room? Your team will be removed from the shared table.")) return;
+        await withAction(leaveRoom);
+        return;
+      }
+
+      const cardId = button.dataset.cardId;
+      const amount = button.closest(".card-actions")?.querySelector(".amount-input")?.value;
+      if (action === "end-turn") {
+        await withAction(endTurn, "Turn recorded.");
+      } else if (action === "mark-item") {
+        await withAction(markItemGiven, "Item card marked as given.");
+      } else if (action === "damage") {
+        await withAction(() => applyDamage(cardId, amount));
+      } else if (action === "heal") {
+        await withAction(() => applyHealing(cardId, amount));
+      } else if (action === "toggle-effect") {
+        await withAction(() => toggleEffect(cardId, button.dataset.effect));
+      }
+    });
+
+    byId("create-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      actionError = "";
+      try {
+        await withAction(() => createRoom(validatePlayerName()));
+      } catch (error) {
+        actionError = error instanceof Error ? error.message : explainFirebaseError(error);
+        render();
+      }
+    });
+
+    byId("join-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      actionError = "";
+      try {
+        await withAction(() => joinRoom(validatePlayerName(), byId("room-code-input").value));
+      } catch (error) {
+        actionError = error instanceof Error ? error.message : explainFirebaseError(error);
+        render();
+      }
+    });
+
+    byId("room-code-input").addEventListener("input", (event) => {
+      event.currentTarget.value = cleanRoomCode(event.currentTarget.value);
+    });
+
+    byId("card-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (!editingCard) return;
+      const { zone, index } = editingCard;
+      byId("save-card-button").disabled = true;
+      setBanner(byId("dialog-error"), "");
+      try {
+        await saveCard(zone, index, byId("card-name-input").value, byId("card-max-hp-input").value);
+        closeCardEditor();
+        showToast("Card saved.");
+      } catch (error) {
+        setBanner(byId("dialog-error"), error instanceof Error ? error.message : "Card could not be saved.");
+      } finally {
+        byId("save-card-button").disabled = false;
+      }
+    });
+
+    cardDialog.addEventListener("click", (event) => {
+      if (event.target === cardDialog) closeCardEditor();
+    });
+
+    try {
+      currentCode = cleanRoomCode(localStorage.getItem(roomStorageKey) || "");
+    } catch {
+      currentCode = "";
+    }
+    if (currentCode) byId("room-code-input").value = currentCode;
+
+    onAuthStateChanged(auth, async (user) => {
+      if (user) {
+        currentUser = user;
+        appStatus = "ready";
+        connectionError = "";
+        if (currentCode) watchRoom(currentCode);
+        render();
+        return;
+      }
+      try {
+        appStatus = "connecting";
+        render();
+        await signInAnonymously(auth);
+      } catch (error) {
+        appStatus = "error";
+        connectionError = explainFirebaseError(error);
+        render();
+      }
+    });
+
+    render();
+  </script>
+</body>
+</html>
