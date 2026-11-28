@@ -292,7 +292,7 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js";
     import { getDatabase, ref, child, get, onValue, remove, runTransaction, set } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-database.js";
-
+import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js";
     const firebaseConfig = {
       apiKey: "AIzaSyDtEl046HxySRHfczOpvca0ybifAWN4FSw",
       authDomain: "song-quix.firebaseapp.com",
@@ -725,15 +725,21 @@
         await set(playerRef(code, uid), { ...existing, name });
       } else {
         await set(playerRef(code, uid), newPlayer(name, room.game.completedRounds || 0));
-        const transaction = await runTransaction(gameRef(code), (game) => {
-          if (!game) return;
-          const playerIds = game.playerIds || [];
-          return {
-            ...game,
-            playerIds: playerIds.includes(uid) ? playerIds : [...playerIds, uid],
-            turnsDone: { ...(game.turnsDone || {}), [uid]: false }
-          };
-        }, { applyLocally: false });
+        
+const transaction = await runTransaction(gameRef(code), (game) => {
+  const currentGame = game || room.game;
+  const playerIds = currentGame.playerIds || [];
+
+  return {
+    ...currentGame,
+    playerIds: playerIds.includes(uid) ? playerIds : [...playerIds, uid],
+    turnsDone: {
+      ...(currentGame.turnsDone || {}),
+      [uid]: false
+    }
+  };
+}, { applyLocally: false });
+
         if (!transaction.committed) {
           await remove(playerRef(code, uid));
           throw new Error("Could not join the room. Try again.");
