@@ -214,7 +214,7 @@
             <button class="secondary-btn" type="submit" id="join-button">Join room</button>
           </form>
           <div id="lobby-message" class="error-box" role="alert" hidden></div>
-          <p class="connection-help" id="firebase-help" hidden>Enable Anonymous sign-in in Firebase Authentication and publish the rules in <strong>database.rules.json</strong>, then reload.</p>
+          <p class="connection-help" id="firebase-help" hidden>Publish <strong>database.rules.json</strong> under Realtime Database → Rules. The rules allow public read/write access to game rooms, so anyone with a room code can change that room.</p>
         </section>
         <section class="panel lobby-info">
           <h2>Game instructions</h2>
@@ -291,7 +291,6 @@
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js";
-    import { getAuth, onAuthStateChanged, signInAnonymously } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js";
     import { getDatabase, ref, child, get, onValue, remove, runTransaction, set } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-database.js";
 
     const firebaseConfig = {
@@ -306,16 +305,28 @@
     };
 
     const firebaseApp = initializeApp(firebaseConfig);
-    const auth = getAuth(firebaseApp);
     const database = getDatabase(firebaseApp);
     const roomAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     const roomStorageKey = "doodle-blots-room";
+    const playerStorageKey = "doodle-blots-player-id";
     const byId = (id) => document.getElementById(id);
     const lobbyView = byId("lobby-view");
     const gameView = byId("game-view");
     const cardDialog = byId("card-dialog");
 
-    let currentUser = null;
+    function getBrowserPlayerId() {
+      try {
+        const existingId = localStorage.getItem(playerStorageKey);
+        if (existingId) return existingId;
+        const newId = crypto.randomUUID();
+        localStorage.setItem(playerStorageKey, newId);
+        return newId;
+      } catch {
+        return crypto.randomUUID();
+      }
+    }
+
+    let currentUser = { uid: getBrowserPlayerId() };
     let currentCode = "";
     let currentRoom = null;
     let unsubscribeRoom = null;
@@ -342,17 +353,11 @@
 
     function explainFirebaseError(error) {
       const code = String(error?.code || "");
-      if (code === "auth/operation-not-allowed" || code === "auth/admin-restricted-operation") {
-        return "Anonymous sign-in is turned off. Enable it in Firebase Console under Authentication → Sign-in method.";
-      }
       if (code === "PERMISSION_DENIED" || code === "permission-denied") {
-        return "Firebase rejected the request. Enable Anonymous sign-in and publish database.rules.json under Realtime Database → Rules.";
+        return "Firebase denied access. Publish database.rules.json with read and write enabled for the rooms path.";
       }
       if (code === "auth/invalid-api-key" || code.includes("api-key-not-valid")) {
         return "Firebase rejected the web API key. Check the Firebase web app config in this HTML file.";
-      }
-      if (code.startsWith("auth/")) {
-        return "Firebase sign-in failed. Check the web app config and enable Anonymous sign-in in Firebase Authentication.";
       }
       return error instanceof Error ? error.message : "Could not connect to Firebase.";
     }
@@ -537,7 +542,7 @@
       } else {
         setBanner(byId("lobby-message"), message);
       }
-      byId("firebase-help").hidden = !connectionError;
+      byId("firebase-help").hidden = hasRoom || !(connectionError || roomError || actionError);
       byId("create-button").disabled = pending || appStatus !== "ready";
       byId("join-button").disabled = pending || appStatus !== "ready";
       if (hasRoom) renderGame();
@@ -969,25 +974,17 @@
     }
     if (currentCode) byId("room-code-input").value = currentCode;
 
-    onAuthStateChanged(auth, async (user) => {
-      if (user) {
-        currentUser = user;
-        appStatus = "ready";
-        connectionError = "";
-        if (currentCode) watchRoom(currentCode);
-        render();
-        return;
-      }
-      try {
-        appStatus = "connecting";
-        render();
-        await signInAnonymously(auth);
-      } catch (error) {
-        appStatus = "error";
-        connectionError = explainFirebaseError(error);
-        render();
-      }
+    onValue(ref(database, ".info/connected"), (snapshot) => {
+      const connected = snapshot.val() === true;
+      appStatus = connected ? "ready" : "connecting";
+      connectionError = "";
+      render();
+    }, (error) => {
+      appStatus = "error";
+      connectionError = explainFirebaseError(error);
+      render();
     });
+    if (currentCode) watchRoom(currentCode);
 
     render();
   </script>
